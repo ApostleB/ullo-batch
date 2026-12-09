@@ -142,6 +142,18 @@ describe('session-complete — 세션 확정', () => {
     expect(runner.commitTransaction).toHaveBeenCalledTimes(1);
   });
 
+  it('취소 유예(session_cancel_hold HOLD) 중인 세션은 확정 대상에서 뺀다 — 회차 클레임 조건은 그대로', async () => {
+    const calls = setup({ claimed: ['closed-1'], sessions: ['NO_SHOW'] });
+    await execute(log);
+
+    const update = calls.find(isSessionUpdate)!;
+    const normalized = update.sql.replace(/\s+/g, ' ');
+    expect(normalized).toContain(
+      `AND NOT EXISTS (SELECT 1 FROM session_cancel_hold h WHERE h.member_class_session_id = s.member_class_session_id AND h.status = 'HOLD')`,
+    );
+    expect(calls.find(isClaim)!.sql).not.toContain('session_cancel_hold');
+  });
+
   it('세션 확정이 실패하면 회차 클레임까지 롤백하고 예외를 그대로 던진다', async () => {
     const boom = new Error('session update failed');
     setup({ claimed: ['closed-1'], sessionError: boom });
